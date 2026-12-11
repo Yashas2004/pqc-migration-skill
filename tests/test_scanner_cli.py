@@ -65,6 +65,19 @@ class TestScannerCLI(unittest.TestCase):
                 r = self._run(d, "--max-per-rule", bad)
                 self.assertEqual(r.returncode, 2)
 
+    def test_exclude_trailing_slash_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "fixtures"))
+            with open(os.path.join(d, "fixtures", "a.py"), "w", encoding="utf-8") as fh:
+                fh.write("jwt.sign(p, k, { algorithm: 'RS256' })\n")
+            with open(os.path.join(d, "keep.py"), "w", encoding="utf-8") as fh:
+                fh.write("jwt.sign(p, k, { algorithm: 'RS256' })\n")
+
+            r = self._run(d, "--exclude", "fixtures/", "--json")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            files = {f["file"] for f in json.loads(r.stdout)["findings"]}
+            self.assertEqual(files, {"keep.py"})
+
     def test_json_and_full_together_exit_2(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "a.js"), "w", encoding="utf-8") as fh:
@@ -89,7 +102,6 @@ class TestScannerCLI(unittest.TestCase):
             self.assertIn("--max-per-rule requires --full", r_alone.stderr)
             r_full = self._run(d, "--full", "--max-per-rule", "1")
             self.assertEqual(r_full.returncode, 0)
-
     def test_pqcignore_gitignore_and_ignore_file(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, ".gitignore"), "w", encoding="utf-8") as fh:
